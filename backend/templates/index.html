@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigravity Fraud Command Center</title>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        bgDark: '#0a0a0f', // Deeper black/purple
+                        panelDark: 'rgba(20, 20, 30, 0.6)',
+                        borderLight: 'rgba(255, 255, 255, 0.08)',
+                        accent: '#6366f1', // Indigo-500
+                        accentHover: '#4f46e5',
+                        danger: '#f43f5e', // Rose-500
+                        success: '#10b981', // Emerald-500
+                        warning: '#f59e0b',
+                    },
+                    boxShadow: {
+                        'glow': '0 0 20px rgba(99, 102, 241, 0.15)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        body {
+            background: #0a0a0f;
+            background-image:
+                radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.08), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(244, 63, 94, 0.08), transparent 25%);
+            color: #f8fafc;
+        }
+
+        .glass-panel {
+            background: rgba(20, 22, 35, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 16px;
+        }
+
+        .glass-header {
+            background: rgba(10, 10, 15, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            border-radius: 12px;
+            z-index: 1;
+        }
+
+        /* Subtle fade-in */
+        .fade-in {
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Table Row Highlight */
+        .row-hover:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .row-selected {
+            background: rgba(99, 102, 241, 0.12) !important;
+            border-left: 3px solid #6366f1;
+        }
+    </style>
+</head>
+
+<body class="antialiased h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="glass-header h-16 shrink-0 flex items-center justify-between px-8">
+        <div class="flex items-center gap-4">
+            <div
+                class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 shadow-glow flex items-center justify-center">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+            </div>
+            <h1 class="text-lg font-medium tracking-wide">Antigravity <span class="text-slate-400 font-light"> | Fraud
+                    Command</span></h1>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20">
+                <span class="relative flex h-2 w-2">
+                    <span
+                        class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                </span>
+                <span class="text-xs font-medium text-green-400 uppercase tracking-wider">System Active</span>
+            </div>
+            <div class="h-8 w-[1px] bg-white/10 mx-2"></div>
+            <button id="simulate-btn"
+                class="px-4 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg shadow-glow transition-all active:scale-95 font-medium flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                Simulate Attack
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="flex-grow p-6 flex gap-6 overflow-hidden">
+
+        <!-- Left: Dashboard Core -->
+        <div class="flex-grow flex flex-col gap-6 overflow-hidden">
+
+            <!-- Cards Row -->
+            <div class="grid grid-cols-4 gap-6 shrink-0">
+                <div class="glass-panel p-5 fade-in">
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-widest mb-1">Total Scores</p>
+                    <div class="flex items-baseline gap-2">
+                        <h2 class="text-3xl font-light text-white" id="stat-total">0</h2>
+                        <span class="text-xs text-green-400">+12%</span>
+                    </div>
+                </div>
+                <div class="glass-panel p-5 fade-in" style="animation-delay: 50ms;">
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-widest mb-1">Fraud Detected</p>
+                    <div class="flex items-baseline gap-2">
+                        <h2 class="text-3xl font-light text-rose-400" id="stat-fraud">0</h2>
+                        <span class="text-xs text-rose-400/60">Critical</span>
+                    </div>
+                </div>
+                <div class="glass-panel p-5 fade-in" style="animation-delay: 100ms;">
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-widest mb-1">Global Risk Rate</p>
+                    <div class="flex items-baseline gap-2">
+                        <h2 class="text-3xl font-light text-amber-400" id="stat-rate">0</h2>
+                        <span class="text-xl text-amber-400/60">%</span>
+                    </div>
+                </div>
+                <div class="glass-panel p-5 fade-in" style="animation-delay: 150ms;">
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-widest mb-1">P99 Latency</p>
+                    <div class="flex items-baseline gap-2">
+                        <h2 class="text-3xl font-light text-emerald-400">42</h2>
+                        <span class="text-sm text-slate-500">ms</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle: Map & Live Feed -->
+            <div class="flex-grow flex gap-6 overflow-hidden">
+                <!-- Map -->
+                <div class="w-1/3 glass-panel p-1 flex flex-col fade-in relative group" style="animation-delay: 200ms;">
+                    <div id="map"></div>
+                    <div
+                        class="absolute bottom-4 left-4 bg-black/60 backdrop-blur px-3 py-1 rounded text-xs text-slate-300 pointer-events-none">
+                        Live Geo-Fencing Active
+                    </div>
+                </div>
+
+                <!-- Feed -->
+                <div class="w-2/3 glass-panel flex flex-col fade-in overflow-hidden" style="animation-delay: 250ms;">
+                    <div class="px-6 py-4 border-b border-light flex justify-between items-center shrink-0">
+                        <h3 class="font-medium text-slate-200">Live Stream</h3>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+                            <span class="text-xs text-slate-500">Processing</span>
+                        </div>
+                    </div>
+                    <div class="overflow-auto flex-grow">
+                        <table class="w-full text-left border-collapse">
+                            <tbody id="tx-table" class="text-sm text-slate-400">
+                                <!-- JS Injected -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Sidebar -->
+        <div class="w-96 shrink-0 flex flex-col gap-6 overflow-hidden">
+            <!-- Chart -->
+            <div class="glass-panel p-6 shrink-0 h-64 flex flex-col fade-in" style="animation-delay: 300ms;">
+                <h3 class="text-sm font-medium text-slate-400 uppercase mb-4">Fraud Velocity</h3>
+                <div class="flex-grow relative w-full h-full">
+                    <canvas id="fraudChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Investigation Panel -->
+            <div class="glass-panel p-0 flex-grow fade-in flex flex-col overflow-hidden relative"
+                style="animation-delay: 350ms;">
+                <div class="p-6 border-b border-light">
+                    <h3 class="text-lg font-medium text-white mb-1">Analysis</h3>
+                    <p class="text-xs text-slate-500">Explainability insights (XGBoost + SHAP)</p>
+                </div>
+
+                <div id="investigation-placeholder"
+                    class="flex-grow flex flex-col items-center justify-center text-slate-600 p-8 text-center">
+                    <svg class="w-12 h-12 mb-3 opacity-20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <p class="text-sm">Select a transaction from the live stream to inspect.</p>
+                </div>
+
+                <div id="investigation-details" class="hidden flex-col p-6 gap-6 h-full overflow-y-auto">
+
+                    <!-- Score Card -->
+                    <div
+                        class="relative overflow-hidden rounded-xl bg-gradient-to-br from-indigo-900/20 to-purple-900/20 border border-indigo-500/20 p-5">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs text-indigo-300 font-medium tracking-wider uppercase">Fraud
+                                Probability</span>
+                            <span id="risk-badge"
+                                class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 uppercase">Critical</span>
+                        </div>
+                        <h2 class="text-4xl font-light text-white mb-2" id="inv-prob">98.2%</h2>
+                        <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                            <div id="inv-prob-bar"
+                                class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500 w-0 transition-all duration-700">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Details -->
+                    <div class="space-y-3">
+                        <div class="flex justify-between py-2 border-b border-light border-dashed">
+                            <span class="text-xs text-slate-500">Transaction ID</span>
+                            <span class="text-xs font-mono text-slate-300" id="inv-id">...</span>
+                        </div>
+                        <div class="flex justify-between py-2 border-b border-light border-dashed">
+                            <span class="text-xs text-slate-500">Time</span>
+                            <span class="text-xs text-slate-300" id="inv-time">...</span>
+                        </div>
+                    </div>
+
+                    <!-- Explanation -->
+                    <div class="p-4 bg-slate-800/50 rounded-lg border border-slate-700">
+                        <h4 class="text-xs font-semibold text-indigo-400 uppercase mb-2 flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            AI Analysis
+                        </h4>
+                        <p class="text-sm text-slate-300 leading-relaxed" id="inv-explanation">
+                            Loading model insights...
+                        </p>
+                    </div>
+
+                    <!-- SHAP Factors -->
+                    <div>
+                        <h4 class="text-xs font-semibold text-slate-400 uppercase mb-3">Top Risk Factors (SHAP)</h4>
+
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-400">Transaction Amount</span>
+                                    <span class="text-rose-400 font-medium">High Impact</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                    <div id="shap-amount"
+                                        class="h-full bg-rose-500 rounded-full w-0 transition-all duration-500"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-400">Velocity Deviation</span>
+                                    <span class="text-amber-400 font-medium">Med Impact</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                    <div id="shap-velocity"
+                                        class="h-full bg-amber-500 rounded-full w-0 transition-all duration-500"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Logic -->
+    <script>
+        // --- MAP SETUP ---
+        const map = L.map('map', {
+            zoomControl: false,
+            attributionControl: false
+        }).setView([20.5937, 78.9629], 4);
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            subdomains: 'abcd', maxZoom: 19
+        }).addTo(map);
+
+        const markers = {};
+
+        // Mock Locations (Specific Cities)
+        const CITIES = [
+            { name: "Pune", lat: 18.5204, lng: 73.8567 },
+            { name: "Jaipur", lat: 26.9124, lng: 75.7873 },
+            { name: "Mumbai", lat: 19.0760, lng: 72.8777 },
+            { name: "Delhi", lat: 28.7041, lng: 77.1025 },
+            { name: "Chennai", lat: 13.0827, lng: 80.2707 },
+            { name: "Hyderabad", lat: 17.3850, lng: 78.4867 },
+            { name: "Chandigarh", lat: 30.7333, lng: 76.7794 }
+        ];
+
+        // --- CHART SETUP ---
+        const ctx = document.getElementById('fraudChart').getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 0, 200);
+        gradient.addColorStop(0, 'rgba(244, 63, 94, 0.4)');
+        gradient.addColorStop(1, 'rgba(244, 63, 94, 0)');
+
+        const fraudChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    data: [],
+                    borderColor: '#f43f5e',
+                    borderWidth: 2,
+                    backgroundColor: gradient,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 0,
+                    pointHoverRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+                scales: {
+                    y: { display: false, beginAtZero: true },
+                    x: { display: false }
+                },
+                interaction: { mode: 'nearest', axis: 'x', intersect: false }
+            }
+        });
+
+        // --- STATE & API ---
+        let transactions = [];
+        let selectedTxId = null;
+        let txLocations = {}; // Map tx_id to location index
+
+        async function fetchAnalytics() {
+            try {
+                const res = await fetch('/api/analytics');
+                const data = await res.json();
+
+                // Animate Numbers
+                animateValue("stat-total", parseInt(document.getElementById('stat-total').innerText || "0"), data.total_transactions, 1000);
+                document.getElementById('stat-fraud').innerText = data.fraud_detected;
+                document.getElementById('stat-rate').innerText = data.fraud_rate;
+
+                transactions = data.recent_transactions;
+
+                // Assign locations to new transactions
+                transactions.forEach(tx => {
+                    if (!txLocations[tx.transaction_id]) {
+                        // Deterministic random city based on char code of sender
+                        const idx = tx.sender_vpa.charCodeAt(0) % CITIES.length;
+                        txLocations[tx.transaction_id] = CITIES[idx];
+                    }
+                });
+
+                updateFeed(transactions);
+                updateChart(data.fraud_detected);
+                updateMapMarkers(transactions);
+            } catch (e) { console.error(e); }
+        }
+
+        function animateValue(id, start, end, duration) {
+            if (start === end) return;
+            const range = end - start;
+            let current = start;
+            const increment = end > start ? 1 : -1;
+            const stepTime = Math.abs(Math.floor(duration / range));
+            const obj = document.getElementById(id);
+            const timer = setInterval(function () {
+                current += increment;
+                obj.innerText = current;
+                if (current == end) clearInterval(timer);
+            }, Math.min(stepTime, 50));
+        }
+
+        function updateMapMarkers(txs) {
+            // Remove old markers
+            Object.values(markers).forEach(m => map.removeLayer(m));
+
+            // Add markers for last 20 transactions
+            txs.slice(0, 20).forEach(tx => {
+                const loc = txLocations[tx.transaction_id];
+                if (!loc) return;
+
+                const color = tx.risk_level === 'Critical' ? '#f43f5e' :
+                    tx.risk_level === 'High' ? '#f97316' :
+                        tx.risk_level === 'Medium' ? '#f59e0b' : '#10b981';
+
+                const marker = L.circleMarker([loc.lat, loc.lng], {
+                    radius: 6,
+                    fillColor: color,
+                    color: "#fff",
+                    weight: 1,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                }).addTo(map);
+
+                marker.bindPopup(`<b>${tx.transaction_id.substring(0, 8)}</b><br>Risk: ${tx.risk_level}<br>Amount: ₹${tx.amount}`);
+                marker.on('click', () => selectTransaction(tx));
+
+                markers[tx.transaction_id] = marker;
+            });
+        }
+
+        function updateFeed(txs) {
+            const tbody = document.getElementById('tx-table');
+            tbody.innerHTML = '';
+
+            if (txs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="2" class="px-6 py-8 text-center text-slate-600 text-xs italic">Waiting for transactions...</td></tr>';
+                return;
+            }
+
+            txs.slice(0, 50).forEach(tx => {
+                const tr = document.createElement('tr');
+                const isSelected = tx.transaction_id === selectedTxId;
+
+                tr.className = `border-b border-light transition-all duration-200 cursor-pointer ${isSelected ? 'row-selected' : 'row-hover'}`;
+                tr.onclick = () => selectTransaction(tx);
+
+                const time = new Date(tx.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                // Risk Badge Logic
+                let riskClass = "text-emerald-400 bg-emerald-500/10";
+                if (tx.risk_level === 'Critical') riskClass = "text-rose-400 bg-rose-500/10 shadow-[0_0_10px_rgba(244,63,94,0.2)]";
+                else if (tx.risk_level === 'High') riskClass = "text-orange-400 bg-orange-500/10";
+                else if (tx.risk_level === 'Medium') riskClass = "text-amber-400 bg-amber-500/10";
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs font-medium text-slate-400 border border-slate-700">
+                                ${tx.sender_vpa.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                                <div class="text-slate-200 font-medium text-sm">₹${tx.amount.toLocaleString()}</div>
+                                <div class="text-slate-500 text-[10px] font-mono tracking-wide">${tx.transaction_id.substring(0, 8)}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="flex flex-col items-end gap-1">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${riskClass}">
+                                ${tx.risk_level}
+                            </span>
+                            <span class="text-xs text-slate-500 font-mono">${time}</span>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateChart(val) {
+            const now = new Date().toLocaleTimeString();
+            if (fraudChart.data.labels.length > 20) {
+                fraudChart.data.labels.shift();
+                fraudChart.data.datasets[0].data.shift();
+            }
+            fraudChart.data.labels.push(now);
+            fraudChart.data.datasets[0].data.push(val);
+            fraudChart.update();
+        }
+
+        function selectTransaction(tx) {
+            selectedTxId = tx.transaction_id;
+            updateFeed(transactions);
+
+            // Map FlyTo
+            const loc = txLocations[tx.transaction_id];
+            if (loc) {
+                map.flyTo([loc.lat, loc.lng], 10, { animate: true, duration: 1.5 });
+                if (markers[tx.transaction_id]) {
+                    markers[tx.transaction_id].openPopup();
+                }
+            }
+
+            document.getElementById('investigation-placeholder').classList.add('hidden');
+            const panel = document.getElementById('investigation-details');
+            panel.classList.remove('hidden');
+            panel.classList.add('flex');
+
+            // Populate Data
+            document.getElementById('inv-id').innerText = tx.transaction_id;
+            document.getElementById('inv-time').innerText = new Date(tx.timestamp).toLocaleString();
+
+            // Explanation
+            document.getElementById('inv-explanation').innerText = tx.explanation || "No specific patterns detected for this transaction.";
+
+            const probPercent = (tx.fraud_probability * 100).toFixed(1);
+            document.getElementById('inv-prob').innerText = probPercent + "%";
+            document.getElementById('inv-prob-bar').style.width = probPercent + "%";
+
+            // Badge
+            const badge = document.getElementById('risk-badge');
+            badge.innerText = tx.risk_level;
+            if (tx.risk_level === 'Critical') badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 uppercase";
+            else if (tx.risk_level === 'Low') badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 uppercase";
+            else badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400 uppercase";
+
+            // Animations for SHAP (Mock)
+            const amtShap = Math.min(100, (tx.amount / 50000) * 100);
+            const velShap = Math.min(100, (tx.transaction_velocity / 10) * 100);
+
+            setTimeout(() => {
+                document.getElementById('shap-amount').style.width = amtShap + "%";
+                document.getElementById('shap-velocity').style.width = velShap + "%";
+            }, 100);
+        }
+
+        document.getElementById('simulate-btn').addEventListener('click', async () => {
+            const btn = document.getElementById('simulate-btn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Simulating...`;
+            btn.disabled = true;
+
+            const attacks = [];
+            for (let i = 0; i < 5; i++) {
+                attacks.push({
+                    transaction_id: crypto.randomUUID(),
+                    amount: Math.floor(Math.random() * 50000) + 50000,
+                    sender_vpa: "hacker@upi",
+                    receiver_vpa: "victim@upi",
+                    transaction_velocity: 20,
+                    device_id_fingerprint: "bad_device",
+                    geolocation_consistency: 0,
+                    vpa_reputation_score: 10
+                });
+            }
+
+            for (const tx of attacks) {
+                await fetch('/api/score', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(tx)
+                });
+            }
+            await fetchAnalytics();
+
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }, 1000);
+        });
+
+        setInterval(fetchAnalytics, 2000);
+        fetchAnalytics();
+
+    </script>
+</body>
+
+</html>
