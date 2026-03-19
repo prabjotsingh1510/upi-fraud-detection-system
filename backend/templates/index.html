@@ -40,6 +40,13 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
+    <!-- D3.js for Network Graph -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+
+    <!-- Custom Scripts -->
+    <script src="/frontend/dashboard/behavior.js"></script>
+    <script src="/frontend/fraud-network-graph/network.js"></script>
+
     <style>
         body {
             background: #0a0a0f;
@@ -185,10 +192,10 @@
                     </div>
                 </div>
                 <div class="glass-panel p-5 fade-in" style="animation-delay: 150ms;">
-                    <p class="text-xs font-medium text-slate-400 uppercase tracking-widest mb-1">P99 Latency</p>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-widest mb-1">Model Acc.</p>
                     <div class="flex items-baseline gap-2">
-                        <h2 class="text-3xl font-light text-emerald-400">42</h2>
-                        <span class="text-sm text-slate-500">ms</span>
+                        <h2 class="text-3xl font-light text-emerald-400" id="stat-accuracy">--</h2>
+                        <span class="text-xl text-emerald-400/60">%</span>
                     </div>
                 </div>
             </div>
@@ -196,11 +203,22 @@
             <!-- Middle: Map & Live Feed -->
             <div class="flex-grow flex gap-6 overflow-hidden">
                 <!-- Map -->
-                <div class="w-1/3 glass-panel p-1 flex flex-col fade-in relative group" style="animation-delay: 200ms;">
-                    <div id="map"></div>
-                    <div
-                        class="absolute bottom-4 left-4 bg-black/60 backdrop-blur px-3 py-1 rounded text-xs text-slate-300 pointer-events-none">
-                        Live Geo-Fencing Active
+                <div class="w-1/3 glass-panel flex flex-col fade-in relative group overflow-hidden" style="animation-delay: 200ms;">
+                    <!-- View Toggle -->
+                    <div class="absolute top-4 right-4 z-[1000] flex bg-black/50 backdrop-blur rounded-lg p-1 border border-white/10 hidden">
+                        <button id="toggle-map-btn" class="px-3 py-1 text-xs font-medium rounded bg-indigo-500 text-white transition-all shadow-glow">Map</button>
+                    </div>
+
+                    <div id="map-container" class="w-full h-full relative">
+                        <div id="map"></div>
+                        <div
+                            class="absolute bottom-4 left-4 bg-black/60 backdrop-blur px-3 py-1 rounded text-xs text-slate-300 pointer-events-none z-[1000]">
+                            Live Geo-Fencing Active
+                        </div>
+                    </div>
+
+                    <div id="network-graph" class="w-full h-full absolute inset-0 bg-[#0a0a0f] hidden z-10">
+                        <!-- D3 SVG will append here -->
                     </div>
                 </div>
 
@@ -215,6 +233,14 @@
                     </div>
                     <div class="overflow-auto flex-grow">
                         <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr>
+                                    <th class="text-left font-medium pb-3 border-b border-white/10 px-6">Amount / ID</th>
+                                    <th class="text-left font-medium pb-3 border-b border-white/10 px-6">Parties</th>
+                                    <th class="text-right font-medium pb-3 border-b border-white/10 px-6">Risk</th>
+                                    <th class="text-right font-medium pb-3 border-b border-white/10 px-6">Action</th>
+                                </tr>
+                            </thead>
                             <tbody id="tx-table" class="text-sm text-slate-400">
                                 <!-- JS Injected -->
                             </tbody>
@@ -226,13 +252,6 @@
 
         <!-- Right: Sidebar -->
         <div class="w-96 shrink-0 flex flex-col gap-6 overflow-hidden">
-            <!-- Chart -->
-            <div class="glass-panel p-6 shrink-0 h-64 flex flex-col fade-in" style="animation-delay: 300ms;">
-                <h3 class="text-sm font-medium text-slate-400 uppercase mb-4">Fraud Velocity</h3>
-                <div class="flex-grow relative w-full h-full">
-                    <canvas id="fraudChart"></canvas>
-                </div>
-            </div>
 
             <!-- Investigation Panel -->
             <div class="glass-panel p-0 flex-grow fade-in flex flex-col overflow-hidden relative"
@@ -296,9 +315,9 @@
                         </p>
                     </div>
 
-                    <!-- SHAP Factors -->
+                    <!-- SHAP Factors and Behavior -->
                     <div>
-                        <h4 class="text-xs font-semibold text-slate-400 uppercase mb-3">Top Risk Factors (SHAP)</h4>
+                        <h4 class="text-xs font-semibold text-slate-400 uppercase mb-3">Top Risk Factors</h4>
 
                         <div class="space-y-4">
                             <div>
@@ -309,6 +328,28 @@
                                 <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
                                     <div id="shap-amount"
                                         class="h-full bg-rose-500 rounded-full w-0 transition-all duration-500"></div>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-400">Behavioral Anomaly</span>
+                                    <span class="text-indigo-400 font-medium" id="behavior-risk-label">Low Risk</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                    <div id="behavior-score-bar"
+                                        class="h-full bg-indigo-500 rounded-full w-0 transition-all duration-500"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-slate-400">Graph Linkages</span>
+                                    <span class="text-emerald-400 font-medium" id="graph-risk-label">Low Risk</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                    <div id="graph-score-bar"
+                                        class="h-full bg-emerald-500 rounded-full w-0 transition-all duration-500"></div>
                                 </div>
                             </div>
 
@@ -322,6 +363,36 @@
                                         class="h-full bg-amber-500 rounded-full w-0 transition-all duration-500"></div>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Ensemble Models -->
+                    <div class="pt-4 border-t border-slate-700/50">
+                        <h4 class="text-xs font-semibold text-slate-400 uppercase mb-3">Ensemble Models</h4>
+                        <div class="grid grid-cols-3 gap-2">
+                             <div class="bg-slate-800/50 text-center rounded p-2 border border-slate-700">
+                                  <div class="text-[10px] text-slate-500 uppercase tracking-wide">XGBoost</div>
+                                  <div class="text-sm font-mono text-slate-300 mt-1" id="score-xgb">--</div>
+                             </div>
+                             <div class="bg-slate-800/50 text-center rounded p-2 border border-slate-700">
+                                  <div class="text-[10px] text-slate-500 uppercase tracking-wide">Random Forest</div>
+                                  <div class="text-sm font-mono text-slate-300 mt-1" id="score-rf">--</div>
+                             </div>
+                             <div class="bg-slate-800/50 text-center rounded p-2 border border-slate-700">
+                                  <div class="text-[10px] text-slate-500 uppercase tracking-wide">Logistical Reg</div>
+                                  <div class="text-sm font-mono text-slate-300 mt-1" id="score-lr">--</div>
+                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Fraud Timeline -->
+                    <div class="pt-4 border-t border-slate-700/50 pb-4">
+                        <h4 class="text-xs font-semibold text-slate-400 uppercase mb-3 flex items-center justify-between">
+                             <span>Suspicious Activity Timeline</span>
+                             <button onclick="loadTimeline()" class="text-[10px] text-indigo-400 hover:text-indigo-300">Reload</button>
+                        </h4>
+                        <div id="timeline-container" class="relative border-l border-slate-700 ml-3 space-y-4 pb-2 mt-2">
+                             <div class="pl-4 text-[10px] text-slate-500">Select a transaction...</div>
                         </div>
                     </div>
                 </div>
@@ -354,38 +425,7 @@
             { name: "Chandigarh", lat: 30.7333, lng: 76.7794 }
         ];
 
-        // --- CHART SETUP ---
-        const ctx = document.getElementById('fraudChart').getContext('2d');
-        const gradient = ctx.createLinearGradient(0, 0, 0, 200);
-        gradient.addColorStop(0, 'rgba(244, 63, 94, 0.4)');
-        gradient.addColorStop(1, 'rgba(244, 63, 94, 0)');
 
-        const fraudChart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: [],
-                datasets: [{
-                    data: [],
-                    borderColor: '#f43f5e',
-                    borderWidth: 2,
-                    backgroundColor: gradient,
-                    tension: 0.4,
-                    fill: true,
-                    pointRadius: 0,
-                    pointHoverRadius: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
-                scales: {
-                    y: { display: false, beginAtZero: true },
-                    x: { display: false }
-                },
-                interaction: { mode: 'nearest', axis: 'x', intersect: false }
-            }
-        });
 
         // --- STATE & API ---
         let transactions = [];
@@ -396,6 +436,12 @@
             try {
                 const res = await fetch('/api/analytics');
                 const data = await res.json();
+
+                try {
+                    const metricsRes = await fetch('/api/metrics');
+                    const metricsData = await metricsRes.json();
+                    document.getElementById('stat-accuracy').innerText = metricsData.accuracy;
+                } catch(e) {}
 
                 // Animate Numbers
                 animateValue("stat-total", parseInt(document.getElementById('stat-total').innerText || "0"), data.total_transactions, 1000);
@@ -414,7 +460,6 @@
                 });
 
                 updateFeed(transactions);
-                updateChart(data.fraud_detected);
                 updateMapMarkers(transactions);
             } catch (e) { console.error(e); }
         }
@@ -506,21 +551,22 @@
                             <span class="text-xs text-slate-500 font-mono">${time}</span>
                         </div>
                     </td>
+                    <td class="px-6 py-4 text-right">
+                         <div class="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onclick="event.stopPropagation(); submitFeedback('${tx.transaction_id}', true, this)" class="p-1.5 rounded bg-rose-500/20 hover:bg-rose-500/40 border border-transparent hover:border-rose-500/50 text-rose-400 transition-all" title="Flag as Fraud">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                            </button>
+                            <button onclick="event.stopPropagation(); submitFeedback('${tx.transaction_id}', false, this)" class="p-1.5 rounded bg-emerald-500/20 hover:bg-emerald-500/40 border border-transparent hover:border-emerald-500/50 text-emerald-400 transition-all" title="Mark as Safe">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            </button>
+                         </div>
+                    </td>
                 `;
                 tbody.appendChild(tr);
             });
         }
 
-        function updateChart(val) {
-            const now = new Date().toLocaleTimeString();
-            if (fraudChart.data.labels.length > 20) {
-                fraudChart.data.labels.shift();
-                fraudChart.data.datasets[0].data.shift();
-            }
-            fraudChart.data.labels.push(now);
-            fraudChart.data.datasets[0].data.push(val);
-            fraudChart.update();
-        }
+
 
         function selectTransaction(tx) {
             selectedTxId = tx.transaction_id;
@@ -544,10 +590,10 @@
             document.getElementById('inv-id').innerText = tx.transaction_id;
             document.getElementById('inv-time').innerText = new Date(tx.timestamp).toLocaleString();
 
-            // Explanation
-            document.getElementById('inv-explanation').innerText = tx.explanation || "No specific patterns detected for this transaction.";
+            // Explanation (HTML format from Agent)
+            document.getElementById('inv-explanation').innerHTML = tx.explanation || "No specific patterns detected for this transaction.";
 
-            const probPercent = (tx.fraud_probability * 100).toFixed(1);
+            const probPercent = (tx.final_risk_score * 100).toFixed(1);
             document.getElementById('inv-prob').innerText = probPercent + "%";
             document.getElementById('inv-prob-bar').style.width = probPercent + "%";
 
@@ -558,55 +604,285 @@
             else if (tx.risk_level === 'Low') badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 uppercase";
             else badge.className = "px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400 uppercase";
 
-            // Animations for SHAP (Mock)
+            // Animations for SHAP & Behavior
             const amtShap = Math.min(100, (tx.amount / 50000) * 100);
             const velShap = Math.min(100, (tx.transaction_velocity / 10) * 100);
+            const behaviorScorePct = (tx.behavior_anomaly_score * 100).toFixed(1);
+            const graphScorePct = (tx.graph_risk_score * 100).toFixed(1);
 
             setTimeout(() => {
                 document.getElementById('shap-amount').style.width = amtShap + "%";
                 document.getElementById('shap-velocity').style.width = velShap + "%";
+                document.getElementById('behavior-score-bar').style.width = behaviorScorePct + "%";
+                document.getElementById('behavior-risk-label').innerText = tx.behavior_anomaly_score > 0.6 ? "High Risk" : (tx.behavior_anomaly_score > 0.3 ? "Med Risk" : "Low Risk");
+                document.getElementById('graph-score-bar').style.width = graphScorePct + "%";
+                document.getElementById('graph-risk-label').innerText = tx.graph_risk_score > 0.4 ? "High Risk" : "Low Risk";
             }, 100);
+
+            // Ensemble Scores
+            if (tx.ensemble_scores) {
+                document.getElementById('score-xgb').innerText = tx.ensemble_scores.xgboost !== undefined ? (tx.ensemble_scores.xgboost * 100).toFixed(1) + '%' : '--';
+                document.getElementById('score-rf').innerText = tx.ensemble_scores.random_forest !== undefined ? (tx.ensemble_scores.random_forest * 100).toFixed(1) + '%' : '--';
+                document.getElementById('score-lr').innerText = tx.ensemble_scores.logistic_regression !== undefined ? (tx.ensemble_scores.logistic_regression * 100).toFixed(1) + '%' : '--';
+            } else {
+                document.getElementById('score-xgb').innerText = '--';
+                document.getElementById('score-rf').innerText = '--';
+                document.getElementById('score-lr').innerText = '--';
+            }
+
+            loadTimeline();
         }
 
-        document.getElementById('simulate-btn').addEventListener('click', async () => {
-            const btn = document.getElementById('simulate-btn');
-            const originalText = btn.innerHTML;
-            btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Simulating...`;
-            btn.disabled = true;
-
-            const attacks = [];
-            for (let i = 0; i < 5; i++) {
-                attacks.push({
-                    transaction_id: crypto.randomUUID(),
-                    amount: Math.floor(Math.random() * 50000) + 50000,
-                    sender_vpa: "hacker@upi",
-                    receiver_vpa: "victim@upi",
-                    transaction_velocity: 20,
-                    device_id_fingerprint: "bad_device",
-                    geolocation_consistency: 0,
-                    vpa_reputation_score: 10
+        async function loadTimeline() {
+            if(!selectedTxId) return;
+            const container = document.getElementById('timeline-container');
+            container.innerHTML = '<div class="pl-4 text-xs text-slate-500">Loading timeline...</div>';
+            
+            try {
+                const res = await fetch(`/api/timeline/${selectedTxId}`);
+                const data = await res.json();
+                
+                if(!data.events || data.events.length === 0) {
+                    container.innerHTML = '<div class="pl-4 text-[10px] text-slate-500">No events found.</div>';
+                    return;
+                }
+                
+                let html = '';
+                data.events.forEach(ev => {
+                    let dotColor = 'bg-slate-500';
+                    if(ev.type === 'critical') dotColor = 'bg-rose-500';
+                    else if(ev.type === 'warning') dotColor = 'bg-amber-500';
+                    else if(ev.type === 'danger') dotColor = 'bg-rose-500 ring-rose-500/20';
+                    else if(ev.type === 'info') dotColor = 'bg-indigo-500';
+                    else if(ev.type === 'success') dotColor = 'bg-emerald-500 ring-emerald-500/20';
+                    
+                    const timeStr = new Date(ev.time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+                    
+                    html += `
+                        <div class="relative pl-6">
+                            <span class="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full ${dotColor} ring-4 ring-slate-900 border border-slate-700"></span>
+                            <div class="text-[10px] text-slate-500 font-mono mb-0.5">${timeStr}</div>
+                            <div class="text-xs text-slate-300 font-medium">${ev.title}</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5 leading-tight">${ev.description}</div>
+                        </div>
+                    `;
                 });
+                container.innerHTML = html;
+            } catch (e) {
+                container.innerHTML = '<div class="pl-4 text-xs text-rose-500">Error loading timeline.</div>';
             }
+        }
 
-            for (const tx of attacks) {
-                await fetch('/api/score', {
+        async function triggerSimulation(mode, btnId) {
+            const btn = document.getElementById(btnId);
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = `<span class="block font-bold text-slate-300 mb-1">Simulating...</span>`;
+            btn.disabled = true;
+            btn.classList.add("opacity-50");
+
+            try {
+                await fetch('/api/simulate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(tx)
+                    body: JSON.stringify({
+                        mode: mode,
+                        behavior_metrics: window.behaviorTracker.getMetrics()
+                    })
                 });
+            } catch (err) {
+                console.error("Simulation failed", err);
             }
-            await fetchAnalytics();
 
             setTimeout(() => {
-                btn.innerHTML = originalText;
+                btn.innerHTML = originalHTML;
                 btn.disabled = false;
+                btn.classList.remove("opacity-50");
             }, 1000);
-        });
+        }
 
-        setInterval(fetchAnalytics, 2000);
+        document.getElementById('simulate-btn').addEventListener('click', () => triggerSimulation('velocity', 'simulate-btn'));
+
+
+        async function submitFeedback(txId, isFraud, btnElem) {
+             try {
+                 const parent = btnElem.parentElement;
+                 parent.innerHTML = `<span class="text-xs ${isFraud ? 'text-rose-400' : 'text-emerald-400'}">Labeled</span>`;
+                 
+                 await fetch('/api/feedback', {
+                     method: 'POST',
+                     headers: { 'Content-Type': 'application/json' },
+                     body: JSON.stringify({ transaction_id: txId, is_fraud: isFraud })
+                 });
+             } catch(e) {
+                 console.error("Feedback error", e);
+             }
+        }
+
+        // Toggle View Handling (Heatmap/Graph Removed)
+        let currentView = 'map';
+
+        // WebSockets implementation
+        const ws = new WebSocket(`ws://${window.location.host}/ws`);
+        
+        ws.onopen = () => {
+            console.log("WebSocket connected");
+        };
+        
+        ws.onmessage = (event) => {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'new_transaction') {
+                const tx = msg.data;
+                // Add to transactions top
+                transactions.unshift(tx);
+                if (transactions.length > 100) transactions.pop();
+                
+                // Location
+                if (!txLocations[tx.transaction_id]) {
+                    const idx = tx.sender_vpa.charCodeAt(0) % CITIES.length;
+                    txLocations[tx.transaction_id] = CITIES[idx];
+                }
+                
+                // Update UI parts
+                const currentTotal = parseInt(document.getElementById('stat-total').innerText || "0");
+                document.getElementById('stat-total').innerText = currentTotal + 1;
+                
+                if (tx.is_fraud) {
+                    const currentFraud = parseInt(document.getElementById('stat-fraud').innerText || "0");
+                    document.getElementById('stat-fraud').innerText = currentFraud + 1;
+                }
+                
+                const fCount = parseInt(document.getElementById('stat-fraud').innerText || "0");
+                const tCount = parseInt(document.getElementById('stat-total').innerText || "0");
+                if (tCount > 0) {
+                    document.getElementById('stat-rate').innerText = ((fCount / tCount) * 100).toFixed(2);
+                }
+                
+                updateFeed(transactions);
+                updateMapMarkers(transactions);
+            }
+        };
+
+        ws.onclose = () => {
+            console.warn("WebSocket disconnected, fallback to polling");
+            setInterval(fetchAnalytics, 2000);
+        };
+
+        // Initial fetch only
         fetchAnalytics();
 
+        function toggleCopilot() {
+            const win = document.getElementById('copilot-window');
+            if (win.classList.contains('hidden')) {
+                win.classList.remove('hidden');
+                setTimeout(() => {
+                    win.classList.remove('translate-y-4', 'opacity-0');
+                    win.classList.add('translate-y-0', 'opacity-100');
+                    document.getElementById('copilot-input').focus();
+                }, 10);
+            } else {
+                win.classList.add('translate-y-4', 'opacity-0');
+                win.classList.remove('translate-y-0', 'opacity-100');
+                setTimeout(() => win.classList.add('hidden'), 300);
+            }
+        }
+
+        async function sendCopilotMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('copilot-input');
+            const term = input.value.trim();
+            if (!term) return;
+            
+            input.value = '';
+            
+            const chat = document.getElementById('copilot-chat');
+            chat.innerHTML += `
+                <div class="flex gap-2 w-5/6 ml-auto justify-end my-2">
+                    <div class="bg-indigo-600 rounded-2xl rounded-tr-none p-3 text-sm text-white shadow-sm leading-relaxed">
+                        ${term}
+                    </div>
+                </div>
+            `;
+            chat.scrollTop = chat.scrollHeight;
+
+            const typingId = 'typing-' + Date.now();
+            chat.innerHTML += `
+                <div id="${typingId}" class="flex gap-2 w-5/6 my-2">
+                    <div class="w-8 h-8 rounded-full bg-indigo-500/20 border border-indigo-500/50 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    </div>
+                    <div class="bg-slate-800 rounded-2xl rounded-tl-none p-3 text-sm text-slate-400 border border-slate-700/50 shadow-sm flex items-center gap-1 min-h-[44px]">
+                        <div class="w-1.5 h-1.5 bg-slate-500 rounded-full animate-bounce" style="animation-delay: 0s"></div>
+                        <div class="w-1.5 h-1.5 bg-slate-500 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                        <div class="w-1.5 h-1.5 bg-slate-500 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+                    </div>
+                </div>
+            `;
+            chat.scrollTop = chat.scrollHeight;
+            
+            try {
+                const res = await fetch('/api/copilot/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({message: term, transaction_id: (typeof selectedTxId !== 'undefined' && selectedTxId) ? selectedTxId : null})
+                });
+                const data = await res.json();
+                document.getElementById(typingId).remove();
+                
+                chat.innerHTML += `
+                    <div class="flex gap-2 w-5/6 my-2">
+                        <div class="w-8 h-8 rounded-full bg-indigo-500/20 border border-indigo-500/50 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        </div>
+                        <div class="bg-slate-800 rounded-2xl rounded-tl-none p-3 text-sm text-slate-300 border border-slate-700/50 shadow-sm leading-relaxed">
+                            ${data.reply}
+                        </div>
+                    </div>
+                `;
+                chat.scrollTop = chat.scrollHeight;
+            } catch (err) {
+                document.getElementById(typingId).remove();
+                chat.innerHTML += `
+                    <div class="text-rose-500 text-xs text-center py-2">Error connecting to Copilot</div>
+                `;
+                chat.scrollTop = chat.scrollHeight;
+            }
+        }
     </script>
+    
+    <!-- AI Copilot UI -->
+    <div id="copilot-btn" class="fixed bottom-6 right-6 bg-indigo-600 hover:bg-indigo-500 text-white rounded-full p-4 shadow-lg cursor-pointer transition-all z-50 flex items-center justify-center ring-4 ring-indigo-500/20" onclick="toggleCopilot()">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+    </div>
+
+    <div id="copilot-window" class="fixed bottom-24 right-6 w-80 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl flex flex-col hidden z-50 overflow-hidden translate-y-4 opacity-0 transition-all duration-300">
+        <div class="bg-indigo-600 px-4 py-3 flex justify-between items-center text-white">
+            <div class="flex items-center gap-2">
+                <svg class="w-5 h-5 text-indigo-200" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                <span class="font-semibold text-sm tracking-wide">AI Copilot</span>
+            </div>
+            <button onclick="toggleCopilot()" class="text-indigo-200 hover:text-white transition-colors">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        <div id="copilot-chat" class="flex-1 h-80 overflow-y-auto p-4 bg-slate-900/50 scroll-smooth">
+            <div class="flex gap-2 w-5/6 my-2">
+                <div class="w-8 h-8 rounded-full bg-indigo-500/20 border border-indigo-500/50 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+                <div class="bg-slate-800 rounded-2xl rounded-tl-none p-3 text-sm text-slate-300 border border-slate-700/50 shadow-sm leading-relaxed">
+                    Hello! I'm your AI Fraud Copilot. Select a transaction or ask me anything.
+                </div>
+            </div>
+        </div>
+        <div class="p-3 bg-slate-800 border-t border-slate-700">
+            <form onsubmit="sendCopilotMessage(event)" class="relative">
+                <input type="text" id="copilot-input" class="w-full bg-slate-900 border border-slate-700 rounded-full py-2.5 pl-4 pr-10 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all" autocomplete="off" placeholder="Ask about transaction...">
+                <button type="submit" class="absolute right-2 top-2 p-1 text-slate-400 hover:text-indigo-400 transition-colors">
+                    <svg class="w-5 h-5 transform -rotate-90" fill="currentColor" viewBox="0 0 20 20"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"></path></svg>
+                </button>
+            </form>
+        </div>
+    </div>
 </body>
 
 </html>

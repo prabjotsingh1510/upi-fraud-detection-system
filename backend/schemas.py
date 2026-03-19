@@ -2,6 +2,14 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime
 
+class BehavioralData(BaseModel):
+    typing_speed: float  # keystrokes per second
+    mouse_velocity: float # pixels per second
+    click_frequency: float # clicks per second
+    session_length: float # seconds
+    device_change_flag: int # 1 or 0
+
+
 class Transaction(BaseModel):
     transaction_id: str
     amount: float
@@ -13,6 +21,7 @@ class Transaction(BaseModel):
     device_id_fingerprint: str
     geolocation_consistency: int # 1 or 0
     vpa_reputation_score: int # 0-100
+    behavioral_data: Optional[BehavioralData] = None
 
 class PredictionResponse(BaseModel):
     transaction_id: str
@@ -23,6 +32,9 @@ class PredictionResponse(BaseModel):
     explanation: Optional[str] = None
     shap_values: Optional[dict] = None
     processing_time_ms: float
+    behavior_anomaly_score: Optional[float] = None
+    graph_risk_score: Optional[float] = None
+    final_risk_score: Optional[float] = None
 
 class AnalyticsResponse(BaseModel):
     total_transactions: int
